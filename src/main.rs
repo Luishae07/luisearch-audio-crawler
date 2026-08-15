@@ -147,13 +147,20 @@ fn extract_audio(html: &str, base_url: &str) -> Vec<AudioEntry> {
             let attr = if tag_open == "<a " { "href" } else { "src" };
             let Some(link) = attr_value(tag, attr) else { continue };
             let url = resolve_url(base_url, &link);
-            // MediaWiki file-description pages (e.g.
-            // commons.wikimedia.org/wiki/File:Name.ogg) are HTML pages
-            // *about* a file, not the file itself -- they just happen to
-            // end in an audio extension since that's the filename. Only
-            // upload.wikimedia.org (and non-wiki hosts entirely) serve the
-            // real bytes.
-            if url.contains("/wiki/File:") || url.contains("/wiki/file:") {
+            // Any <a href> pointing at a wikipedia.org/wikimedia.org
+            // /wiki/ page is an HTML page ABOUT a file, never the file
+            // itself -- File:, File_talk:, Special:WhatLinksHere/File:,
+            // and every language's own localized namespace word (French
+            // "Fichier:", Bengali "চিত্র:", Afrikaans "Lêer:", etc) all
+            // just happen to end in the filename's extension. There's no
+            // bounded list of namespace names to match against, so reject
+            // the whole class: only upload.wikimedia.org (or a non-wiki
+            // host entirely) ever serves real bytes.
+            let is_wiki_page_link = tag_open == "<a "
+                && url.contains("/wiki/")
+                && (url.contains("wikipedia.org/") || url.contains("wikimedia.org/"))
+                && !url.contains("upload.wikimedia.org/");
+            if is_wiki_page_link {
                 continue;
             }
             let Some(fmt) = audio_format(&url) else { continue };
