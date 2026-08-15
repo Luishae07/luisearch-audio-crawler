@@ -147,6 +147,15 @@ fn extract_audio(html: &str, base_url: &str) -> Vec<AudioEntry> {
             let attr = if tag_open == "<a " { "href" } else { "src" };
             let Some(link) = attr_value(tag, attr) else { continue };
             let url = resolve_url(base_url, &link);
+            // MediaWiki file-description pages (e.g.
+            // commons.wikimedia.org/wiki/File:Name.ogg) are HTML pages
+            // *about* a file, not the file itself -- they just happen to
+            // end in an audio extension since that's the filename. Only
+            // upload.wikimedia.org (and non-wiki hosts entirely) serve the
+            // real bytes.
+            if url.contains("/wiki/File:") || url.contains("/wiki/file:") {
+                continue;
+            }
             let Some(fmt) = audio_format(&url) else { continue };
             if !seen.insert(url.clone()) {
                 continue;
